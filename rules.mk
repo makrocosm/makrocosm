@@ -321,7 +321,7 @@ deps.builtin: deps.pre
 	@echo "Checking for cross-platform image store capability..."
 	$(AT)[ "$$(docker info -f '{{ .DriverStatus }}')" = '[[driver-type io.containerd.snapshotter.v1]]' ] \
 			|| (echo "containerd image store required"; false)
-	$(AT)docker run --rm --privileged multiarch/qemu-user-static --reset -p yes
+	$(AT)docker run --rm --privileged tonistiigi/binfmt --uninstall 'qemu-*' --install all
 
 .PHONY: tftpboot
 tftpboot: SHELL = /bin/sh
