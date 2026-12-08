@@ -129,6 +129,8 @@ for fn in $PATCHES; do
 			;;
 		*.series)
 			echo "Applying patch series: $fn" >&2
+			DEPS_FILENAME="build/$fn.d"
+			mkdir -p "$(dirname "$DEPS_FILENAME")"
 			while IFS= read -r patch; do
 				case "$patch" in
 					\#*)
@@ -137,6 +139,7 @@ for fn in $PATCHES; do
 					*.patch)
 						echo "Applying patch in series: $patch" >&2
 						patch -d "$DEST" -p1 -i "$(pwd)/$patch"
+						printf '%s: private .EXTRA_PREREQS += $(wildcard %s)\n' "$DEST.src" "$patch" >> "$DEPS_FILENAME"
 						;;
 					'') ;; # Skip blank lines
 					*)

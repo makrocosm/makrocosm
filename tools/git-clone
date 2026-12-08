@@ -45,33 +45,25 @@ if [ "$MAKROCOSM_GIT_CLONE_SHALLOW" = 1 ]; then
 	git -C "$DEST_DIR" remote add origin "$URL"
 	git -C "$DEST_DIR" fetch --depth 1 origin "$REFNAME"
 	git -C "$DEST_DIR" checkout FETCH_HEAD
+else
+	if [ ! -d "$CLONE_DIR" ]; then
+		echo "Cloning from remote $URL into shared $CLONE_DIR" >&2
+		git clone "$URL" "$CLONE_DIR"
+	fi
 
-	for patch in $PATCHES; do
-		echo "Applying patch $patch" >&2
-		git -C "$DEST_DIR" am "$(pwd)/$patch" || patch -d "$DEST_DIR" -p1 -i "$(pwd)/$patch"
-	done
+	if [ -z "$(git -C "$CLONE_DIR" rev-list -n 1 "$REFNAME" --)" ]; then
+		echo "$REFNAME is not available in local shared repository. Fetching updates..." >&2
+		git -C "$CLONE_DIR" fetch
+	fi
 
-	echo "git $URL $REFNAME $PATCHES" > "$DEST_DIR.src"
-	exit 0
+	echo "Cloning from local shared repository into target $DEST_DIR" >&2
+	rm -rf "$DEST_DIR"
+	git clone "$CLONE_DIR" "$DEST_DIR"
+	git -C "$DEST_DIR" checkout "$REFNAME" --
+
+	echo "Creating base tag"
+	git -C "$DEST_DIR" tag makrocosm-base
 fi
-
-if [ ! -d "$CLONE_DIR" ]; then
-	echo "Cloning from remote $URL into shared $CLONE_DIR" >&2
-	git clone "$URL" "$CLONE_DIR"
-fi
-	
-if [ -z "$(git -C "$CLONE_DIR" rev-list -n 1 "$REFNAME" --)" ]; then
-	echo "$REFNAME is not available in local shared repository. Fetching updates..." >&2
-	git -C "$CLONE_DIR" fetch
-fi
-
-echo "Cloning from local shared repository into target $DEST_DIR" >&2
-rm -rf "$DEST_DIR"
-git clone "$CLONE_DIR" "$DEST_DIR"
-git -C "$DEST_DIR" checkout "$REFNAME" --
-
-echo "Creating base tag"
-git -C "$DEST_DIR" tag makrocosm-base
 
 for fn in $PATCHES; do
 	case "$fn" in
@@ -81,6 +73,9 @@ for fn in $PATCHES; do
 			;;
 		*.series)
 			echo "Applying patch series: $fn" >&2
+			DEPS_FILENAME="build/$fn.d"
+			mkdir -p "$(dirname "$DEPS_FILENAME")"
+			echo >> "$DEPS_FILENAME"
 			while IFS= read -r patch; do
 				case "$patch" in
 					\#*)
@@ -89,6 +84,7 @@ for fn in $PATCHES; do
 					*.patch)
 						echo "Applying patch in series: $patch" >&2
 						git -C "$DEST_DIR" am "$(pwd)/$patch" || patch -d "$DEST_DIR" -p1 -i "$(pwd)/$patch"
+						printf '%s: private .EXTRA_PREREQS += $(wildcard %s)\n' "$DEST_DIR.src" "$patch" >> "$DEPS_FILENAME"
 						;;
 					'') ;; # Skip blank lines
 					*)
