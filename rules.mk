@@ -96,8 +96,6 @@ build/%.tar: %.container.cfg
 	@echo "----------------------------------------------------------"
 	$(AT)$(MAKROCOSM_ROOT)/tools/docker-build tar "./$*.container.cfg" "$*" "$@"
 
--include $(shell find -type f -iname '*.container.d')
-
 ###############################################################################
 ## Linux kernel
 ###############################################################################
@@ -351,4 +349,5 @@ clean: #? Remove built artifacts from the build directory
 distclean: #? Remove the build directory
 	rm -rf build
 
+-include $(shell find -type f \( -iname '*.container.d' -o -iname '*.series.d' \))
 #?
